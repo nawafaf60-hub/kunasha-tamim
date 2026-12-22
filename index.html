@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>كُنّاشة تميم</title>
+<style>
+:root{--bg:#eef1f7;--card:#fff;--ink:#141c2b;--mute:#5d6678;--accent:#1d4f91;--line:#cfd6e4;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f141f;--card:#182033;--ink:#e8edf6;--mute:#9daac2;--accent:#7aaaf0;--line:#2b3650;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 "Geeza Pro",Tahoma,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:600px;margin:auto;padding:16px}
+h1{margin:0 0 8px;color:var(--accent)}
+input,textarea,select,button{font:inherit;width:100%;margin:4px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+button{background:var(--accent);color:var(--bg);border:0}
+.plain{background:var(--card);color:var(--accent);border:1px solid var(--line)}
+article{background:var(--card);border-inline-start:4px solid var(--accent);border-radius:8px;padding:12px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+small{color:var(--mute);display:block}
+article button{width:auto;padding:2px 12px;font-size:14px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>📒 كُنّاشة تميم</h1>
+<select id="k" aria-label="القسم"></select>
+<details>
+<summary>➕ إضافة جديدة</summary>
+<input id="t" placeholder="العنوان">
+<textarea id="b" rows="4" placeholder="الفائدة"></textarea>
+<input id="s" placeholder="المصدر">
+<select id="c"><option>شرعية</option><option>لغوية</option><option>التاريخ</option><option>الأدب</option><option>متفرقات</option></select>
+<button id="add">حفظ</button>
+</details>
+<input id="q" type="search" placeholder="ابحث في هذا القسم">
+<select id="f"><option value="">كل الأقسام</option><option>شرعية</option><option>لغوية</option><option>التاريخ</option><option>الأدب</option><option>متفرقات</option></select>
+<button class="plain" id="r">اعرض واحدة عشوائية</button>
+<div id="list"></div>
+<button class="plain" id="ex">نسخ نسخة احتياطية</button>
+<button class="plain" id="im">استرجاع نسخة</button>
+<small>ما تكتبه محفوظ في متصفح هذا الجهاز فقط.</small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const F=['العنوان','النص أو الملخص','المصدر أو الرابط'];
+const S={'الفوائد':['العنوان','الفائدة','المصدر'],'مكتبتي':['اسم الكتاب','المؤلف والفن','الدولاب والرف'],'قراءاتي':['اسم الكتاب','أين وقفت وملاحظاتك','تاريخ القراءة']};
+const mine=()=>data.filter(x=>(x.k||'الفوائد')===$('k').value);
+let data=[];
+try{data=JSON.parse(localStorage.getItem('fawaid'))||[]}catch(e){}
+$('k').append(...Object.keys(S).map(n=>new Option(n)));
+const C={'الفوائد':[...$('c').options].map(o=>o.value)};
+function save(){try{localStorage.setItem('fawaid',JSON.stringify(data))}catch(e){$('list').prepend('تعذّر الحفظ على هذا الجهاز')}}
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function show(items){
+  $('list').replaceChildren(...items.map(x=>{
+    const a=el('article',''),d=el('button','حذف');
+    d.className='plain';
+    d.onclick=()=>{if(d.textContent==='حذف'){d.textContent='اضغط للتأكيد';return}data=data.filter(y=>y!==x);save();draw()};
+    a.append(el('strong',x.t),el('div',x.b),el('small',[x.c,x.s].filter(Boolean).join(' | ')),d);
+    if(/^https?:\/\//.test(x.s)){const l=el('a','فتح الرابط');l.href=x.s;l.target='_blank';l.style.cssText='color:var(--accent);margin-inline-start:12px';a.append(l)}
+    return a;
+  }));
+  if(!items.length)$('list').textContent=mine().length?'لا توجد نتائج.':'أضف أول عنصر في هذا القسم.';
+}
+function draw(){
+  const q=$('q').value.trim(),f=$('f').value;
+  show(mine().filter(x=>(!f||x.c===f)&&(x.t+x.b+x.s).includes(q)));
+}
+$('add').onclick=()=>{
+  const t=$('t').value.trim(),b=$('b').value.trim();
+  if(!t&&!b){$('t').focus();return}
+  data.unshift({k:$('k').value,t,b,s:$('s').value.trim(),c:C[$('k').value]?$('c').value:''});
+  save();$('t').value=$('b').value=$('s').value='';draw();
+};
+$('q').oninput=$('f').onchange=draw;
+$('r').onclick=()=>{const m=mine();if(m.length)show([m[Math.floor(Math.random()*m.length)]])};
+$('ex').onclick=async()=>{
+  try{await navigator.clipboard.writeText(JSON.stringify(data));$('ex').textContent='نُسخت، الصقها في الملاحظات'}
+  catch(e){$('ex').textContent='تعذّر النسخ'}
+};
+$('im').onclick=async()=>{
+  try{
+    const n=JSON.parse(await navigator.clipboard.readText());
+    if(!Array.isArray(n))throw 0;
+    const have=new Set(data.map(x=>JSON.stringify(x)));
+    data.push(...n.filter(x=>!have.has(JSON.stringify(x))));
+    save();draw();
+  }catch(e){$('im').textContent='انسخ النسخة الاحتياطية أولًا'}
+};
+$('k').onchange=()=>{['t','b','s'].forEach((id,i)=>{$(id).placeholder=S[$('k').value][i];$(id).value=''});$('q').value=$('f').value='';const cats=C[$('k').value]||[];$('c').replaceChildren(...cats.map(n=>new Option(n)));$('f').replaceChildren(new Option('كل الأقسام',''),...cats.map(n=>new Option(n)));$('c').hidden=$('f').hidden=!cats.length;draw()};
+$('k').onchange();
+</script>
+</body>
+</html>
